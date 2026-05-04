@@ -5,27 +5,30 @@ import sys
 from datetime import datetime, timezone
 from typing import Any, IO
 
-_sink: IO[str] | None = sys.stderr
+# "stderr", "null", or a file path
+_sink_type: str = "stderr"
 _file_handle: IO[str] | None = None
 
 
 def configure_sink(sink: str) -> None:
-    global _sink, _file_handle
+    global _sink_type, _file_handle
     if _file_handle is not None:
         _file_handle.close()
         _file_handle = None
 
-    if sink == "stderr":
-        _sink = sys.stderr
-    elif sink == "null":
-        _sink = None
+    if sink in ("stderr", "null"):
+        _sink_type = sink
     else:
         _file_handle = open(sink, "a", encoding="utf-8")
-        _sink = _file_handle
+        _sink_type = "file"
 
 
 def _get_sink() -> IO[str] | None:
-    return _sink
+    if _sink_type == "null":
+        return None
+    if _sink_type == "file":
+        return _file_handle
+    return sys.stderr  # always look up dynamically so capsys/redirection works
 
 
 def emit(
@@ -40,6 +43,7 @@ def emit(
     cache_key: str | None = None,
     extra: dict[str, Any] | None = None,
 ) -> None:
+    _sink = _get_sink()
     if _sink is None:
         return
 

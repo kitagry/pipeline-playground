@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import warnings
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Any, Callable, Iterable, TypeVar
 
@@ -17,6 +18,14 @@ def cached_map(
     progress: bool = False,
     **broadcast: Any,
 ) -> list[R]:
+    if not getattr(fn, "__kart_cached__", False):
+        warnings.warn(
+            f"{fn!r} passed to cached_map is not decorated with @cached; "
+            "per-item results will not be cached.",
+            UserWarning,
+            stacklevel=2,
+        )
+
     items_list = list(items)
     if not items_list:
         return []
@@ -43,6 +52,13 @@ def cached_map(
                 failures[i] = exc
             else:
                 successes[i] = future.result()
+
+    from kart.log import emit
+    emit(
+        level="info",
+        event="map_done",
+        extra={"total": len(items_list), "failures": len(failures)},
+    )
 
     if failures:
         raise CachedMapError(

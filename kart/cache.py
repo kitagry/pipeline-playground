@@ -1,18 +1,33 @@
 from __future__ import annotations
 
 import functools
-from typing import Any, Callable, TypeVar
+import time
+from typing import Any, Callable, Literal, Protocol, TypeVar
 
 from kart.key import derive_key, tag_object, _get_global_registry
+from kart.log import emit
 from kart.serializer import SerializerRegistry
 from kart.storage import LocalStorage
 
 R = TypeVar("R")
+_T_contra = TypeVar("_T_contra", contravariant=True)
+_R_co = TypeVar("_R_co", covariant=True)
+
+
+class CachedCallable(Protocol[_T_contra, _R_co]):
+    """Protocol for functions decorated with @cached."""
+    __kart_cached__: Literal[True]
+
+    def __call__(self, __item: _T_contra, **kwargs: Any) -> _R_co: ...
 
 _default_registry = SerializerRegistry()
 
 
-def _get_default_storage() -> LocalStorage:
+def _get_default_storage() -> Any:
+    from kart.config import get_config
+    cfg = get_config()
+    if "storage" in cfg:
+        return cfg["storage"]
     return LocalStorage()
 
 
@@ -37,6 +52,8 @@ def cached(
         resolved_storage = storage if storage is not None else _get_default_storage()
         resolved_serializer = serializer if serializer is not None else _default_registry.find(return_type)
 
+        func.__kart_cached__ = True  # type: ignore[attr-defined]
+
         @functools.wraps(func)
         def wrapper(*args: Any, **kwargs: Any) -> R:
             registry = _get_global_registry()
@@ -49,18 +66,36 @@ def cached(
 
             storage_key = f"{function_id.replace('.', '/')}/{cache_key}.{resolved_serializer.extension}"
 
+            t0 = time.monotonic()
             data = resolved_storage.get(storage_key)
             if data is not None:
                 result = resolved_serializer.decode(data)
                 tag_object(result, cache_key)
+                emit(
+                    level="info",
+                    event="cache_hit",
+                    task=function_id,
+                    cache_key=cache_key,
+                    duration_ms=round((time.monotonic() - t0) * 1000, 3),
+                )
                 return result
 
+            emit(level="info", event="cache_miss", task=function_id, cache_key=cache_key)
+            t1 = time.monotonic()
             result = func(*args, **kwargs)
             encoded = resolved_serializer.encode(result)
             resolved_storage.put(storage_key, encoded)
             tag_object(result, cache_key)
+            emit(
+                level="info",
+                event="cache_write",
+                task=function_id,
+                cache_key=cache_key,
+                duration_ms=round((time.monotonic() - t1) * 1000, 3),
+            )
             return result
 
+        wrapper.__kart_cached__ = True  # type: ignore[attr-defined]
         return wrapper
 
     if fn is not None:

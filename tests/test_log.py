@@ -84,8 +84,8 @@ class TestLogEmit:
 class TestSinkConfigure:
     def test_stderr_sink(self):
         configure_sink("stderr")
-        sink = _get_sink()
-        assert sink is sys.stderr
+        # _get_sink() returns sys.stderr dynamically
+        assert _get_sink() is sys.stderr
 
     def test_null_sink(self):
         configure_sink("null")
