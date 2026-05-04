@@ -1,0 +1,36 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "kart"
+version = "0.1.0"
+description = "Task runner / persistent-cache library for Python data and ML pipelines"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+s3 = ["boto3"]
+gcs = ["google-cloud-storage"]
+parquet = ["pyarrow", "pandas"]
+progress = ["tqdm"]
+all = ["boto3", "google-cloud-storage", "pyarrow", "pandas", "tqdm"]
+dev = ["pytest", "pytest-cov"]
+
+[project.scripts]
+kart = "kart.cli:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--cov=kart --cov-report=term-missing"
+
+[tool.coverage.run]
+source = ["kart"]
+
+[dependency-groups]
+dev = [
+    "pandas>=2.3.3",
+    "pyarrow>=24.0.0",
+    "pytest>=9.0.3",
+    "pytest-cov>=7.1.0",
+]

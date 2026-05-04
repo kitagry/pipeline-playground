@@ -1,0 +1,9 @@
+.kart/
+__pycache__/
+*.py[cod]
+*.pyo
+.coverage
+.pytest_cache/
+dist/
+*.egg-info/
+.venv/
