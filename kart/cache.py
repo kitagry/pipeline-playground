@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import functools
 import time
-from typing import Any, Callable, Literal, Protocol, TypeVar
+from typing import Any, Callable, Literal, Protocol, TypeVar, cast, overload
 
 from kart.key import derive_key, tag_object, _get_global_registry
 from kart.log import emit
@@ -10,15 +10,15 @@ from kart.serializer import SerializerRegistry
 from kart.storage import LocalStorage
 
 R = TypeVar("R")
-_T_contra = TypeVar("_T_contra", contravariant=True)
 _R_co = TypeVar("_R_co", covariant=True)
 
 
-class CachedCallable(Protocol[_T_contra, _R_co]):
+class CachedCallable(Protocol[_R_co]):
     """Protocol for functions decorated with @cached."""
     __kart_cached__: Literal[True]
 
-    def __call__(self, __item: _T_contra, **kwargs: Any) -> _R_co: ...
+    def __call__(self, *args: Any, **kwargs: Any) -> _R_co: ...
+
 
 _default_registry = SerializerRegistry()
 
@@ -31,6 +31,28 @@ def _get_default_storage() -> Any:
     return LocalStorage()
 
 
+@overload
+def cached(
+    fn: Callable[..., R],
+    *,
+    version: str = ...,
+    storage: Any = ...,
+    serializer: Any = ...,
+    profile: str | None = ...,
+    key: Callable[..., str] | None = ...,
+) -> CachedCallable[R]: ...
+
+@overload
+def cached(
+    fn: None = None,
+    *,
+    version: str = ...,
+    storage: Any = ...,
+    serializer: Any = ...,
+    profile: str | None = ...,
+    key: Callable[..., str] | None = ...,
+) -> Callable[[Callable[..., R]], CachedCallable[R]]: ...
+
 def cached(
     fn: Callable[..., R] | None = None,
     *,
@@ -39,8 +61,8 @@ def cached(
     serializer: Any = None,
     profile: str | None = None,
     key: Callable[..., str] | None = None,
-) -> Callable[..., R]:
-    def decorator(func: Callable[..., R]) -> Callable[..., R]:
+) -> CachedCallable[R] | Callable[[Callable[..., R]], CachedCallable[R]]:
+    def decorator(func: Callable[..., R]) -> CachedCallable[R]:
         function_id = f"{func.__module__}.{func.__qualname__}"
         hints = {}
         try:
@@ -96,7 +118,7 @@ def cached(
             return result
 
         wrapper.__kart_cached__ = True  # type: ignore[attr-defined]
-        return wrapper
+        return cast(CachedCallable[R], wrapper)
 
     if fn is not None:
         return decorator(fn)

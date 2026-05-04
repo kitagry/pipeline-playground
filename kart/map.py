@@ -12,8 +12,8 @@ T = TypeVar("T")
 
 
 def cached_map(
-    fn: CachedCallable[T, R],
-    items: Iterable[T],
+    fn: CachedCallable[R],
+    items: Iterable[Any],
     *,
     max_workers: int = 4,
     progress: bool = False,
@@ -33,13 +33,13 @@ def cached_map(
 
     if progress:  # pragma: no cover
         try:
-            from tqdm import tqdm
+            from tqdm import tqdm  # type: ignore[import-untyped]
             items_list = list(tqdm(items_list, total=len(items_list)))
         except ImportError:
             pass
 
     successes: list[Any] = [_Missing] * len(items_list)
-    failures: dict[int, Exception] = {}
+    failures: dict[int, BaseException] = {}
 
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         future_to_index = {

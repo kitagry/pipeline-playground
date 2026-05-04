@@ -6,7 +6,7 @@ import inspect
 import json
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -197,7 +197,7 @@ def init_command(cwd: Path | None = None) -> None:
     print(f"initialized kart in {base}")
 
 
-def _exit(code: int, message: str) -> None:
+def _exit(code: int, message: str) -> NoReturn:
     print(f"kart: {message}", file=sys.stderr)
     sys.exit(code)
 
