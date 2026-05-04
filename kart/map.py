@@ -2,8 +2,9 @@ from __future__ import annotations
 
 import warnings
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from typing import Any, Callable, Iterable, TypeVar
+from typing import Any, Iterable, TypeVar
 
+from kart.cache import CachedCallable
 from kart.exceptions import CachedMapError, _Missing
 
 R = TypeVar("R")
@@ -11,7 +12,7 @@ T = TypeVar("T")
 
 
 def cached_map(
-    fn: Callable[..., R],
+    fn: CachedCallable[T, R],
     items: Iterable[T],
     *,
     max_workers: int = 4,
