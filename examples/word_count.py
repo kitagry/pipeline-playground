@@ -19,10 +19,10 @@ import argparse
 import time
 from collections import Counter
 
-from kart import cached, cached_map, task
+from kart import cached, cached_map, configure, task
 from kart.storage import LocalStorage
 
-_storage = LocalStorage(".kart/cache/word_count")
+configure(storage=LocalStorage(".kart/cache/word_count"))
 
 # --- Data ---
 
@@ -41,20 +41,20 @@ CORPUS = [
 # --- Pipeline steps ---
 
 
-@cached(storage=_storage)
+@cached
 def load_corpus() -> list[str]:
     # Simulates a slow data fetch (e.g. BigQuery, S3)
     time.sleep(0.5)
     return CORPUS
 
 
-@cached(storage=_storage)
+@cached
 def tokenize(doc: str, stopwords: frozenset[str]) -> list[str]:
     # frozenset is hashable → works as a cache key
     return [w for w in doc.lower().split() if w not in stopwords]
 
 
-@cached(storage=_storage)
+@cached
 def count_words(results: list[list[str]]) -> dict[str, int]:
     counter: Counter[str] = Counter()
     for tokens in results:

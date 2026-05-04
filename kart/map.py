@@ -12,8 +12,8 @@ T = TypeVar("T")
 
 
 def cached_map(
-    fn: CachedCallable[R],
-    items: Iterable[Any],
+    fn: CachedCallable[T, R],
+    items: Iterable[T],
     *,
     max_workers: int = 4,
     progress: bool = False,
