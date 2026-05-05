@@ -1,8 +1,7 @@
 import json
+import logging
 import sys
-import io
-from pathlib import Path
-from kart.log import emit, configure_sink, _get_sink
+from kart.log import emit, configure_sink, _get_logger
 
 
 class TestLogEmit:
@@ -77,25 +76,31 @@ class TestLogEmit:
         captured = capsys.readouterr()
         obj = json.loads(captured.err.strip())
         from datetime import datetime
-        # should not raise
         datetime.fromisoformat(obj["ts"].replace("Z", "+00:00"))
+
+    def test_warn_level_string(self, capsys):
+        configure_sink("stderr")
+        emit(level="warn", event="retry")
+        captured = capsys.readouterr()
+        obj = json.loads(captured.err.strip())
+        assert obj["level"] == "warn"  # not "warning"
 
 
 class TestSinkConfigure:
     def test_stderr_sink(self):
         configure_sink("stderr")
-        # _get_sink() returns sys.stderr dynamically
-        assert _get_sink() is sys.stderr
+        logger = _get_logger()
+        assert any(isinstance(h, logging.StreamHandler) for h in logger.handlers)
 
     def test_null_sink(self):
         configure_sink("null")
-        assert _get_sink() is None
+        logger = _get_logger()
+        assert any(isinstance(h, logging.NullHandler) for h in logger.handlers)
 
     def test_file_sink(self, tmp_path):
         log_file = tmp_path / "test.log"
         configure_sink(str(log_file))
-        sink = _get_sink()
-        assert sink is not None
-        sink.write("hello\n")
-        sink.flush()
-        assert log_file.read_text() == "hello\n"
+        emit(level="info", event="test_event")
+        assert log_file.exists()
+        obj = json.loads(log_file.read_text().strip())
+        assert obj["event"] == "test_event"

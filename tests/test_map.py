@@ -10,7 +10,7 @@ from kart.exceptions import CachedMapError
 class TestCachedMap:
     @pytest.mark.filterwarnings("ignore::UserWarning")
     def test_basic_map(self):
-        results = cached_map(lambda x: x * 2, [1, 2, 3])
+        results = cached_map(lambda x: x * 2, [1, 2, 3])  # type: ignore[arg-type]
         assert results == [2, 4, 6]
 
     @pytest.mark.filterwarnings("ignore::UserWarning")
@@ -21,7 +21,7 @@ class TestCachedMap:
                 time.sleep(0.02)
             return x
 
-        results = cached_map(slow_if_odd, [1, 2, 3, 4], max_workers=4)
+        results = cached_map(slow_if_odd, [1, 2, 3, 4], max_workers=4)  # type: ignore[arg-type]
         assert results == [1, 2, 3, 4]
 
     @pytest.mark.filterwarnings("ignore::UserWarning")
@@ -29,7 +29,7 @@ class TestCachedMap:
         def fn(x, multiplier=1):
             return x * multiplier
 
-        results = cached_map(fn, [1, 2, 3], multiplier=10)
+        results = cached_map(fn, [1, 2, 3], multiplier=10)  # type: ignore[arg-type]
         assert results == [10, 20, 30]
 
     def test_cached_fn_hits_on_rerun(self):
@@ -54,7 +54,7 @@ class TestCachedMap:
             return x
 
         with pytest.raises(CachedMapError) as exc_info:
-            cached_map(fn, [1, 2, 3])
+            cached_map(fn, [1, 2, 3])  # type: ignore[arg-type]
 
         err = exc_info.value
         assert err.total == 3
@@ -87,7 +87,7 @@ class TestCachedMap:
 
     @pytest.mark.filterwarnings("ignore::UserWarning")
     def test_empty_items(self):
-        results = cached_map(lambda x: x, [])
+        results = cached_map(lambda x: x, [])  # type: ignore[arg-type]
         assert results == []
 
     def test_warns_when_fn_not_cached(self):
@@ -96,7 +96,7 @@ class TestCachedMap:
 
         with warnings.catch_warnings(record=True) as w:
             warnings.simplefilter("always")
-            cached_map(plain_fn, [1, 2])
+            cached_map(plain_fn, [1, 2])  # type: ignore[arg-type]
         assert len(w) == 1
         assert issubclass(w[0].category, UserWarning)
         assert "@cached" in str(w[0].message)
@@ -133,5 +133,5 @@ class TestCachedMap:
                 concurrent[0] -= 1
             return x
 
-        cached_map(fn, list(range(10)), max_workers=3)
+        cached_map(fn, list(range(10)), max_workers=3)  # type: ignore[arg-type]
         assert peak[0] <= 3

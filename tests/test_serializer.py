@@ -87,6 +87,6 @@ class TestSerializerRegistry:
             def decode(self, d): return None
             def matches(self, t): return t is dict
 
-        reg.register(MySerializer())
+        reg.register(MySerializer())  # type: ignore[arg-type]
         s = reg.find(dict)
         assert isinstance(s, MySerializer)

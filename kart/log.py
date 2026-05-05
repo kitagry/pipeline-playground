@@ -1,34 +1,63 @@
 from __future__ import annotations
 
 import json
+import logging
 import sys
 from datetime import datetime, timezone
-from typing import Any, IO
+from typing import Any
 
-# "stderr", "null", or a file path
-_sink_type: str = "stderr"
-_file_handle: IO[str] | None = None
+_LEVEL_MAP = {"info": logging.INFO, "warn": logging.WARNING, "error": logging.ERROR}
+_LEVEL_NAME = {logging.INFO: "info", logging.WARNING: "warn", logging.ERROR: "error"}
+
+
+class _KartJSONFormatter(logging.Formatter):
+    def format(self, record: logging.LogRecord) -> str:
+        obj: dict[str, Any] = {
+            "ts": datetime.fromtimestamp(record.created, tz=timezone.utc)
+                    .strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z",
+            "level": _LEVEL_NAME.get(record.levelno, record.levelname.lower()),
+            "event": record.getMessage(),
+        }
+        for key, val in getattr(record, "kart_data", {}).items():
+            if val is not None:
+                obj[key] = val
+        return json.dumps(obj, ensure_ascii=False)
+
+
+class _StderrHandler(logging.StreamHandler):
+    """Looks up sys.stderr on every emit so pytest capsys redirection works."""
+    def emit(self, record: logging.LogRecord) -> None:
+        self.stream = sys.stderr
+        super().emit(record)
+
+
+def _make_handler(sink: str) -> logging.Handler:
+    if sink == "stderr":
+        h: logging.Handler = _StderrHandler()
+    elif sink == "null":
+        h = logging.NullHandler()
+    else:
+        h = logging.FileHandler(sink, mode="a", encoding="utf-8")
+    if not isinstance(h, logging.NullHandler):
+        h.setFormatter(_KartJSONFormatter())
+    return h
+
+
+_LOGGER = logging.getLogger("kart")
+_LOGGER.propagate = False  # don't leak into root logger
+_LOGGER.setLevel(logging.DEBUG)
+_LOGGER.addHandler(_make_handler("stderr"))
 
 
 def configure_sink(sink: str) -> None:
-    global _sink_type, _file_handle
-    if _file_handle is not None:
-        _file_handle.close()
-        _file_handle = None
-
-    if sink in ("stderr", "null"):
-        _sink_type = sink
-    else:
-        _file_handle = open(sink, "a", encoding="utf-8")
-        _sink_type = "file"
+    for h in _LOGGER.handlers[:]:
+        _LOGGER.removeHandler(h)
+        h.close()
+    _LOGGER.addHandler(_make_handler(sink))
 
 
-def _get_sink() -> IO[str] | None:
-    if _sink_type == "null":
-        return None
-    if _sink_type == "file":
-        return _file_handle
-    return sys.stderr  # always look up dynamically so capsys/redirection works
+def _get_logger() -> logging.Logger:
+    return _LOGGER
 
 
 def emit(
@@ -43,29 +72,16 @@ def emit(
     cache_key: str | None = None,
     extra: dict[str, Any] | None = None,
 ) -> None:
-    _sink = _get_sink()
-    if _sink is None:
-        return
-
-    record: dict[str, Any] = {
-        "ts": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z",
-        "level": level,
-        "event": event,
-    }
-    if task is not None:
-        record["task"] = task
-    if duration_ms is not None:
-        record["duration_ms"] = duration_ms
-    if args is not None:
-        record["args"] = args
-    if result_summary is not None:
-        record["result_summary"] = result_summary
-    if error is not None:
-        record["error"] = error
-    if cache_key is not None:
-        record["cache_key"] = cache_key
-    if extra is not None:
-        record["extra"] = extra
-
-    _sink.write(json.dumps(record, ensure_ascii=False) + "\n")
-    _sink.flush()
+    _LOGGER.log(
+        _LEVEL_MAP.get(level, logging.INFO),
+        event,
+        extra={"kart_data": {
+            "task": task,
+            "duration_ms": duration_ms,
+            "args": args,
+            "result_summary": result_summary,
+            "error": error,
+            "cache_key": cache_key,
+            "extra": extra,
+        }},
+    )

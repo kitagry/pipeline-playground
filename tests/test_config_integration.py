@@ -1,10 +1,8 @@
 """config が @cached / log sink に実際に反映されることを確認"""
-import pytest
 from kart.config import configure, reset_config
 from kart.storage import MemoryStorage
 from kart.cache import cached
-from kart.log import configure_sink, _get_sink
-import sys
+from kart.log import configure_sink
 
 
 class TestCachedUsesConfiguredStorage:
@@ -50,10 +48,6 @@ class TestCachedUsesConfiguredStorage:
 
         from kart.log import emit
         emit(level="info", event="start")
-
-        sink = _get_sink()
-        if sink:
-            sink.flush()
 
         assert log_file.exists()
         assert "start" in log_file.read_text()
